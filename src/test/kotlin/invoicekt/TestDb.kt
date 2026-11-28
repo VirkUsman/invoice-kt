@@ -19,7 +19,7 @@ object TestDb {
     fun reset() {
         db.dataSource.connection.use { c ->
             c.createStatement().use {
-                it.execute("TRUNCATE payments, invoice_lines, invoices CASCADE")
+                it.execute("TRUNCATE payments, invoice_lines, invoices, idempotency_keys CASCADE")
                 it.execute("ALTER SEQUENCE invoice_number_seq RESTART")
             }
         }
