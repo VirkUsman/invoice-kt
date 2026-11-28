@@ -4,7 +4,7 @@ A small invoicing service in Kotlin. You create an invoice with line items and a
 
 Ktor 3 on Netty, PostgreSQL 16, Flyway, HikariCP, plain JDBC on `Dispatchers.IO`, kotlinx.serialization. Built with Gradle (Kotlin DSL, wrapper committed), JDK 21.
 
-It has never been deployed. The numbers below come from my laptop and from a CI-shaped run against a throwaway Postgres container.
+It has never been deployed. The numbers below come from my laptop. I also started the service once against a throwaway Postgres container and replayed an idempotent create by hand.
 
 ## Try it locally
 
@@ -43,7 +43,7 @@ Status flow: `DRAFT` to `ISSUED` to `PARTIALLY_PAID` to `PAID`. The sweep moves 
 
 ## What the 89 tests cover
 
-All 89 pass (M, last full run on JDK 21.0.13, Colima Docker on an M-series Mac). Test execution is about 3.5 s once the Postgres container is up; a cold `./gradlew test` including Gradle start and the container is roughly 20 to 25 s here (M). CI runs `./gradlew test` on `ubuntu-latest` with Temurin 21.
+All 89 pass (M, last full run on JDK 21.0.13, Colima Docker on an M-series Mac). Test execution is about 3.5 s once the Postgres container is up; a cold `./gradlew test` including Gradle start and the container is about 17 s here (M). CI runs `./gradlew test` on `ubuntu-latest` with Temurin 21.
 
 | Suite | Tests | Needs Postgres | Covers |
 |---|---|---|---|
