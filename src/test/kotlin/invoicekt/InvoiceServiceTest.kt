@@ -180,4 +180,12 @@ class InvoiceServiceTest : DbTest() {
         assertEquals("txn-77", p.reference)
         assertNotNull(p.id)
     }
+
+    @Test
+    fun `payments with identical timestamps keep the order they were recorded in`() = runBlocking<Unit> {
+        val inv = service.issue(service.create(sampleInvoice()).id)
+        val amounts = (1L..12L).toList()
+        amounts.forEach { service.recordPayment(inv.id, NewPayment(it, "bank", null)) }
+        assertEquals(amounts, service.payments(inv.id).map { it.amountMinor })
+    }
 }

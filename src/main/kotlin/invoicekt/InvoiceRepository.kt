@@ -136,7 +136,7 @@ object InvoiceRepository {
     }
 
     fun payments(c: Connection, invoiceId: UUID): List<Payment> =
-        c.prepareStatement("SELECT * FROM payments WHERE invoice_id = ? ORDER BY received_at, id").use { ps ->
+        c.prepareStatement("SELECT * FROM payments WHERE invoice_id = ? ORDER BY seq").use { ps ->
             ps.setObject(1, invoiceId)
             ps.executeQuery().use { rs ->
                 buildList {
