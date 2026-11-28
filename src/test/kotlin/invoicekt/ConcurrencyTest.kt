@@ -1,10 +1,12 @@
 package invoicekt
 
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,17 +16,26 @@ class ConcurrencyTest : DbTest() {
     private suspend fun issued(total: Long): Invoice =
         service.issue(service.create(sampleInvoice(lines = listOf(NewLine("Retainer", 1, total, 0)))).id)
 
-    /** Fires `n` payments at the same instant and returns how many succeeded. */
-    private suspend fun race(inv: Invoice, amounts: List<Long>): Int {
-        val barrier = CyclicBarrier(amounts.size)
-        val results = amounts.map { amt ->
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async {
-                barrier.await()
-                runCatching { service.recordPayment(inv.id, NewPayment(amt, "bank", null)) }
-            }
-        }.awaitAll()
-        return results.count { it.isSuccess }
-    }
+    /**
+     * Runs `n` blocks at the same instant, one thread each. The barrier blocks
+     * its thread, so the pool must be as large as the party: on Dispatchers.Default
+     * a 4 CPU runner has 4 threads and a party of 10 waits forever.
+     */
+    private suspend fun <T> together(n: Int, block: suspend (Int) -> T): List<Result<T>> =
+        Executors.newFixedThreadPool(n).asCoroutineDispatcher().use { pool ->
+            val barrier = CyclicBarrier(n)
+            List(n) { i ->
+                CoroutineScope(pool).async {
+                    barrier.await()
+                    runCatching { block(i) }
+                }
+            }.awaitAll()
+        }
+
+    /** Fires the payments at the same instant and returns how many succeeded. */
+    private suspend fun race(inv: Invoice, amounts: List<Long>): Int =
+        together(amounts.size) { i -> service.recordPayment(inv.id, NewPayment(amounts[i], "bank", null)) }
+            .count { it.isSuccess }
 
     @Test
     fun `two payments racing for the same balance, only one fits`() = runBlocking<Unit> {
@@ -59,13 +70,7 @@ class ConcurrencyTest : DbTest() {
     @Test
     fun `racing issue calls hand out one number`() = runBlocking<Unit> {
         val inv = service.create(sampleInvoice())
-        val barrier = CyclicBarrier(6)
-        val results = List(6) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async {
-                barrier.await()
-                runCatching { service.issue(inv.id) }
-            }
-        }.awaitAll()
+        val results = together(6) { service.issue(inv.id) }
         assertEquals(1, results.count { it.isSuccess })
         assertEquals("INV-000001", service.get(inv.id).number)
     }
