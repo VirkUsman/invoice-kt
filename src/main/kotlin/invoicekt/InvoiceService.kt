@@ -44,7 +44,8 @@ class InvoiceService(private val db: Db, private val clock: Clock = Clock.system
     suspend fun recordPayment(id: UUID, p: NewPayment): Payment = db.tx { c ->
         if (p.amountMinor <= 0) throw InvoiceException.Invalid(listOf("amountMinor must be positive"))
         if (p.method.isBlank()) throw InvoiceException.Invalid(listOf("method is required"))
-        val inv = InvoiceRepository.find(c, id) ?: throw InvoiceException.NotFound(id)
+        // Lock the row first: two payments reading the same balance would both fit and one would be lost.
+        val inv = InvoiceRepository.find(c, id, forUpdate = true) ?: throw InvoiceException.NotFound(id)
         if (!inv.status.acceptsPayment) throw InvoiceException.WrongState("cannot pay an invoice in status ${inv.status}")
         if (p.amountMinor > inv.balanceMinor) throw InvoiceException.Overpayment(inv.balanceMinor)
         val paidAfter = inv.paidMinor + p.amountMinor
